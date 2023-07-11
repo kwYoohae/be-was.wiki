@@ -1,2 +1,2 @@
 ### 공부한 내용
-- Thread
+- [Thread](https://github.com/kwYoohae/be-was/wiki/Thread)

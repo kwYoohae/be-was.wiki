@@ -67,6 +67,7 @@
 - 쓰레드를 만드는 가장 간단한 방식으로는 Thread를 상속하는 방식이다. 
   - `Thread`를 상속하면 `run()`이라는 메서드를 구현해야하는데, 이곳에 원하는 작업을 하면 된다. 
   - 이후 실행을 할때는 `start()`라는 메서드를 호출하면 된다.
+  - 그냥 `run()`을 호출하면, Thread가 생성되지 않고 `main` 쓰레드에서 실행이된다.
 ```java
 public class Test extends Thread{
 
@@ -113,6 +114,89 @@ public class Main {
 - 이때, Thread는 순서대로 실행되는것이 아니다.   
 ![img_1](https://github.com/kwYoohae/be-was/assets/74089271/8f9baa8d-9e73-417f-a640-c2d8fcfb29e9)
 
+## Thread 실행제어하기 
+### Thread의 상태
+1. Thread를 만들고 `start()`를 호출하면, 실행 대기열에 저장이된다. 
+  - 이런 대기열은 `Queue`로 구성이 되어있고, 자신의 차례가 될때까지 기다린다. 
+2. 실행대기 상태로 있다가 자신의 차례가 온다면 실행상태가 된다. 
+3. 주어진 실행시간이 다되가거나, `yield()`를 만난다면 실행대기 상태가된다. 
+  - 이후 다음 차례의 쓰레드가 실행상태가 된다. 
+4. 실행중 `suspend()`, `sleep()`, `wait()`, `join()`, I/O Block에 의해 일시정지가 될 수 있다. 
+  - I/O Block은 우리가 입출력에서 기다리는것을 말한다. 
+5. 지정된 일시 정지 시간이 다되어 `time-out`이 되거나 `notify()`, `resume()`, `interrupt()`가 호출된다면 일시정지 상태를 벗어난다
+  - 이후, 다시 실행대기열에 저장되고 자신의 차례를 기다린다. 
+6. 실행을 모두 마치거나. `stop()`이 호출되면 쓰레드는 소멸이 된다. 
+
+### Sleep 
+- `Thread.sleep()`으로 쓰레드를 일정시간동안 중지시킬 수 있다. 
+
+### Interrupts
+- 쓰레드에게 하던것을 멈추고 다른것을 하라고 하는 메서드입니다.
+- `interrupt()` 메서드로 사용이 가능합니다. 
+ - `interrupt()`그저 쓰레드의 상태를 `interrupted`로 바꾸는것이지, 작업을 멈추라고 하는것이 아니다 (즉, 강제종료와는 다름)
+```java
+public class InterruptExample implements Runnable {
+
+	@Override
+	public void run() {
+		try	{
+			while (true) {
+				System.out.println("코드 실행중");
+				Thread.sleep(10);
+			}
+		} catch (InterruptedException e) {
+			e.printStackTrace();
+		}
+	}
+
+	public static void main(String[] args) {
+		Thread thread = new Thread(new InterruptExample());
+		thread.start(); // 스레드 시작
+
+		try {
+			Thread.sleep(3000); // 3초 후에 스레드를 인터럽트
+			thread.interrupt(); // 스레드에 인터럽트 요청
+		} catch (InterruptedException e) {
+			e.printStackTrace();
+		}
+	}
+}
+```
+
+
+### suspend(), resume(), stop()
+- `suspend()`는 일시정지고 `resume()`을 호출하면 다시 실행된다. 
+- `stop()`은 호출되는 즉시 쓰레드가 종료가 된다
+
+### yield()
+- 말 그대로 다른 쓰레드에게 주어진 실행시간을 다음 쓰레드에게 양보하는것이다. 
+
+### join()
+- 쓰레드가 종료될때까지 기다리는것이다. 
+```java
+public class JoinExample extends Thread{
+	@Override
+	public void run() {
+		System.out.println("thread name = " + getName());
+	}
+
+	public static void main(String[] args) {
+		for (int i = 0; i < 10; i++) {
+			final JoinExample joinThread = new JoinExample();
+			joinThread.start();
+			try {
+				joinThread.join();
+			} catch (InterruptedException e) {
+				
+			}
+		}
+	}
+}
+```
+- 이전에는 순서대로 나오지 않던 결과가, 순서대로 나오게 되었다. 
+<img width="224" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/44a9f506-d6a1-4a33-bd7c-08e7fd890566">
+
+
 ### 지금까지의 단점
 - `Thread`를 상속받는 것은 **더 이상 클래스를 상속** 못한다는 단점이 존재한다 
 - `Runnable`은 `Thread` 대신 사용할 수 있는 좋은 방법이지만, 이는 **반환 값이 없다**라는 단점이 존재한다. 
@@ -141,4 +225,7 @@ public static final int NORM_PRIORITY = 5;
 - 우선순위의 변경은 **쓰레드를 실행하기 전에** 변경해야한다
 - 멀티코에서는 사실, 우선순위에 따른 차이가 거의 존재하지 않는다. 
   - OS 스케쥴러에 따라서 다른 결과를 얻는다
+
+
+
 

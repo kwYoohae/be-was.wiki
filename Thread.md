@@ -111,7 +111,8 @@ public class Main {
 ```
 - 다음처럼 `Runnable`의 `run()`에 실행하고싶은 로직을 넣고 이후 `Thread`의 생성자에 구현체를 넣고 thread를 실행하면 된다
 - 이때, Thread는 순서대로 실행되는것이 아니다.   
-  ![img_1](https://github.com/kwYoohae/be-was/assets/74089271/8f9baa8d-9e73-417f-a640-c2d8fcfb29e9)
+
+![img_1](https://github.com/kwYoohae/be-was/assets/74089271/8f9baa8d-9e73-417f-a640-c2d8fcfb29e9)
 
 ## 3. 람다식으로 생성하기 
 - 지금까지 상속을 받고 이리저리하였지만, 람다의 등장으로 빠르게 생성할 수 있게 되었다.

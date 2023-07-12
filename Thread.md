@@ -400,7 +400,9 @@ public class ExecutorServiceTest {
 	}
 }
 ```
+
 <img width="317" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/b11e6c01-62b7-4b53-b56b-b813094cd877">
+
 - 다음과 같이 수행시간은 3초인것을 알 수 있다. 
 
 ### invokeAny
@@ -438,7 +440,7 @@ public class ExecutorServiceTest {
 
 - 확인해보면 `second3`의 작업은 실행조차 되지 않은것을 볼 수 있다.
 
-## `Futrue`의 단점
+## Futrue의 단점
 - `Future`는 결과를 얻기 위해서 Blocking 방식으로 차례로 대기를 해야한다는 단점이 존재한다. 
   - 또한, 외부에서 완료시킬 수 없다. 
   - 여러개의 `Future`를 조합할 수 없다 

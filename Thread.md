@@ -113,6 +113,22 @@ public class Main {
 - 이때, Thread는 순서대로 실행되는것이 아니다.   
   ![img_1](https://github.com/kwYoohae/be-was/assets/74089271/8f9baa8d-9e73-417f-a640-c2d8fcfb29e9)
 
+## 3. 람다식으로 생성하기 
+- 지금까지 상속을 받고 이리저리하였지만, 람다의 등장으로 빠르게 생성할 수 있게 되었다.
+```java
+public class ThreadRunnable {
+	public static void main(String[] args) {
+		Thread thread = new Thread(() -> {
+			System.out.println("안녕하세요!!");
+			System.out.println(Thread.currentThread().getName());
+		});
+
+		thread.start();
+	}
+}
+```
+- 다음과 같이 생성하여도 작동하는데는 문제가 없다.
+
 # Thread 실행제어하기
 ## Thread의 상태
 1. Thread를 만들고 `start()`를 호출하면, 실행 대기열에 저장이된다.
@@ -259,6 +275,7 @@ public interface Future<V> {
 - Thread를 매번 사용하기 위해서 생성하고, 종료하는것은 비효율적이라 **Thread Pool**이라는 것이 나오게 되었다
   - `Executor` 인터페이스는 쓰레드 풀의 구현을 위한 인터페이스라고 볼 수 있다. 
 - 이는 **등록된 작업을 실행하는 책임만을 가진다**
+- 기존 쓰레드를 만들고 관리하는 작업을 Application에서 분리한것이라고 볼 수 있다. 
 ```java
 public interface Executor {
 	void execute(Runnable command);
@@ -266,6 +283,628 @@ public interface Executor {
 ```
 ## ExecutorService
 - `Executor`를 상속받은 인터페이스로, **작업 등록과 실행**에 대한 책임을 가진다. 
-  - `ThreadPoolExecutor`가 `ExecutorService`를 구현한것으로 볼 수 있다. 
-  - 내부에 Blocking Queue에 작업을 두고 Thread Pool의 놀고있는 Thread가 이를 가져가 일을 시작ㅎ나다. 
-  - 
+  - `ThreadPoolExecutor`가 `ExecutorService`를 구현한것으로 볼 수 있다.
+- `ExecutorService`는 `Runnable`이나 `Callable`을 구현한 Task의 실행과 종료를 수행합니다. 
+```java
+/* ExecutroService의 구현체 불러오기 */ 
+
+/* 지정된 수 만큼의 고정된 쓰레드 풀을 생성 */
+Executors.newFixedThreadPool(int nThreads);
+
+/* 호출 당시에 필요한 만큼의 쓰레드 풀을 생성 */ 
+Executors.newCachedThreadPool();
+
+/* 일정 시간 뒤에 실행되는 작업 및 주기적으로 수행되는 Thread Pool을 인자만큼 생성 */ 
+Executors.newScheduledThreadPool(int corePoolSize);
+
+/* Thread를 병렬가능하게 갯수를 유지하고 동적으로 늘리고 줄임 */
+Executors.newWorkStealingPool(int parallelism); // Java 8부터 
+```
+### execute(), shutdown()
+```java
+public class ExcutorExample {
+	public static void main(String[] args) {
+		final ExecutorService executorService = Executors.newFixedThreadPool(5);
+		Runnable runnable = () -> System.out.println(Thread.currentThread().getName());
+		executorService.execute(runnable);
+
+		// 사용하면 종료를 해줘야함
+		executorService.shutdown();
+
+		// 완료된 작업(shutdown)은 다시 돌릴 수 없음
+		executorService.execute(runnable);
+	}
+}
+```
+- 다음과 같이 `execute`를 통해서 실행시킬 수 있다. 실행시키고 `shutdown()`을 하지 않으면 계속돌고 종료가 되지 않는다
+- `shutdown()`을 호출하면 종료가 되고 이후, 다시 `execute`를 하면 실행되지 않는다
+### shutdownNow()
+- 이 방식은 `Interrupt`를 발생시켜서 즉시 종료하는 방법입니다.
+```java
+public class ExcutorExample {
+	public static void main(String[] args) {
+		Runnable runnable = () -> {
+			System.out.println(Thread.currentThread().getName() + " 이 시작되었습니다");
+			while (true) {
+				if (Thread.currentThread().isInterrupted()) {
+					System.out.println(Thread.currentThread().getName() + " 이 Interrupt 되었습니다");
+					break;
+				}
+			}
+			System.out.println(Thread.currentThread().getName() + " 이 종료되었습니다");
+		};
+		final ExecutorService executorService = Executors.newFixedThreadPool(5);
+		executorService.execute(runnable);
+
+		/* interrupt를 발생시켜서 바로 종료 시킨다 */
+		executorService.shutdownNow();
+	}
+}
+```
+## Executor에서의 비동기 작업
+- `ExecutorSevice`는 동시에 여러 작업을 실행시키는 메서드를 제공한다 
+  - 이를 추적할 수 있도록 `Future`를 반환한다. 
+  - 반환된 것들은 모두 **실행된 작업이다**
+### submit()
+- 실행한 작업들은 추가한다, 또한, 반환값으로 `Future`를 반환하여 작업 내역도 알 수 있다. 
+  - 위의 `Future`에서 `get` 메서드를 다시 살펴보자 
+- `execute()`와 달리 `Runnable`과 `Callable` 인터페이스 둘다 인자로 받습니다. 
+```java
+
+public class ExcutorExample {
+  public static void main(String[] args) throws ExecutionException, InterruptedException {
+    Callable<String> callable = () ->  {
+      return "Hi Haechan";
+    };
+    final ExecutorService executorService = Executors.newFixedThreadPool(5);
+    final Future<String> submit = executorService.submit(callable);
+    final String s = submit.get();
+    System.out.println("Futer의 반환값 : " + s);
+    executorService.shutdown();
+  }
+}
+```
+<img width="227" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/4cb41c6c-8707-4193-8066-323aaef81917">
+
+### invokeAll
+- 주어진 작업을 동시에 모두 실행을하고, 모든 작업이 끝날때 `List<Future>` 값을 반환함
+- **모든 결과가 나올때까지 대기를 함**
+  - 그래서 끝나는 시간은 가장 긴 작업의 시간과 같다 
+```java
+public class ExecutorServiceTest {
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final ExecutorService executorService = Executors.newFixedThreadPool(5);
+
+		Callable<String> second3 = () -> {
+			Thread.sleep(3000L);
+			System.out.println("3초가 걸리는 작업이 이제 시작되었습니다.");
+			return "3초걸린 작업 \n";
+		};
+
+		Callable<String> second1 = () -> {
+			Thread.sleep(1000L);
+			System.out.println("1초가 걸리는 작업이 이제 시작되었습니다.");
+			return "1초걸린 작업 \n";
+		};
+
+		final long startTime = System.currentTimeMillis();
+		final List<Future<String>> futures = executorService.invokeAll(Arrays.asList(second1, second3));
+		for (Future<String> future : futures) {
+			System.out.println(future.get());
+		}
+
+		final long endTime = System.currentTimeMillis();
+		System.out.println("수행시간은 다음과 같습니다 : " + (endTime - startTime));
+		executorService.shutdown();
+	}
+}
+```
+<img width="317" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/b11e6c01-62b7-4b53-b56b-b813094cd877">
+- 다음과 같이 수행시간은 3초인것을 알 수 있다. 
+
+### invokeAny
+- 가장 빨리 끝난 작업 결과만 구한다. 
+  - 그래서 가장 짧게 걸리는 작업이 걸리는 시간과 같다. 
+  - 나머지 작업들은, 완료가 된것이 아니기 때문에 `cancel`처리가 된다
+```java
+public class ExecutorServiceTest {
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final ExecutorService executorService = Executors.newFixedThreadPool(5);
+
+		Callable<String> second3 = () -> {
+			Thread.sleep(3000L);
+			System.out.println("3초가 걸리는 작업이 이제 시작되었습니다.");
+			return "3초걸린 작업 \n";
+		};
+
+		Callable<String> second1 = () -> {
+			Thread.sleep(1000L);
+			System.out.println("1초가 걸리는 작업이 이제 시작되었습니다.");
+			return "1초걸린 작업 \n";
+		};
+
+		final long startTime = System.currentTimeMillis();
+		final String result = executorService.invokeAny(Arrays.asList(second1, second3));
+		System.out.println(result);
+
+		final long endTime = System.currentTimeMillis();
+		System.out.println("수행시간은 다음과 같습니다 : " + (endTime - startTime));
+		executorService.shutdown();
+	}
+}
+```
+<img width="275" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/3e5420e1-1eb8-4903-a0fa-8f754b12f94f">   
+
+- 확인해보면 `second3`의 작업은 실행조차 되지 않은것을 볼 수 있다.
+
+## `Futrue`의 단점
+- `Future`는 결과를 얻기 위해서 Blocking 방식으로 차례로 대기를 해야한다는 단점이 존재한다. 
+  - 또한, 외부에서 완료시킬 수 없다. 
+  - 여러개의 `Future`를 조합할 수 없다 
+  - 작업완료는 오직 `get`을 호출할때 timeout기능을 이용을 해야한다. 
+- 이 단점을 보완한 것이 `CompletableFuture`이다 
+
+# CompletableFuture 클래스 
+- `Future`의 단점을 해결하기 위해서 Java 8부터 생겨난 클래스이다. 
+  Thread Pool의 기본값은`ForkJoinPool`을 사용하는데, 이는 프로세서 수에 따라 최적의 성능을 낸다, 그렇기 때문에 따로 생성할 필요가 없다
+## CompletableFuture의 기능 
+### runAsync
+- 반환값이 없는 경우에 사용을 하는 함수로, 비동기 작업으로 실행한다. 
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+			System.out.println(Thread.currentThread().getName());
+		});
+
+		future.get();
+	}
+}
+```
+- 이때, `get()`의 반환값은 `Void`이다 
+- 작업은 다음과 같이 실행이 되고, Thread는 **ForkJoinPool**에서 가져온것을 알 수 있다.
+  - **ForkJoinPool`은 JVM에 의해서 자동으로 관리가 된다 
+- 물론, 인자를 변경하면 원하는 ThreadPool을 사용할 수 있다.
+
+<img width="312" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/63e97125-1f4f-4ab4-8825-2d329ea0a807">
+
+### supplyAsync
+- 반환값이 필요한경우 해당함수를 사용한다. 
+```java
+public class CompletableFutureExample {
+
+  public static void main(String[] args) throws ExecutionException, InterruptedException {
+    /* 원하는 ThreadPool 생성 */
+    final ExecutorService executorService = Executors.newFixedThreadPool(2);
+
+    final CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
+      System.out.println(Thread.currentThread().getName());
+      return "작업완료";
+    }, executorService);
+
+    final String result = future.get();
+    System.out.println("result = " + result);
+
+	/* 종료 까먹지 말기 */
+    executorService.shutdown();
+  }
+}
+```
+- 결과를 보면, 제대로 반환하는것을 볼 수 있다. 또한, Thread Pool을 직접 명시했으므로 ForkJoinPool이 아닌것도 확인이 가능하다
+
+<img width="339" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/df66d99e-c280-4094-87db-7c8493008b66">
+
+## Callback 지원 함수
+- 기존에는 어떤것이 동작한후, 혹은 동작이 끝나면 다른것을 진행하라는 것을 지시하지 못했다
+- 하지만, Callback함수의 기능이 생기면서 동작후 다른 동작을 명령할 수 있게 되었다. 
+
+### thenApply, thenAccept
+- `thenApply`는 반환 값을 받고, 다시 다른값을 반환하는 콜백함수이다 
+```java
+public class CompletableFutureExample {
+
+  public static void main(String[] args) throws ExecutionException, InterruptedException {
+    final CompletableFuture<String> thenApplyTest = CompletableFuture.supplyAsync(() ->
+            "반환 값은 내 쓰레드 이름이야 : " + Thread.currentThread().getName()
+    ).thenApply((result) -> result.toUpperCase());
+
+    final String result = thenApplyTest.get();
+    System.out.println(result);
+  }
+}
+```
+
+<img width="444" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/bb6f861d-0ac6-470d-980b-5e4c6b65b2d2">
+
+### thenAccept
+- `thenAccept`는 반환 값을 받고, 더 이상 반환값이 없는 콜백함수이다
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<Void> thenAcceptTest = CompletableFuture.supplyAsync(() ->
+			"반환 값은 내 쓰레드 이름이야 : " + Thread.currentThread().getName()
+		).thenAccept((result) -> System.out.println("Accept는 반환값이 없어 -> result : " + result));
+
+		thenAcceptTest.get();
+	}
+}
+```
+
+### thenRun
+- 반환값을 받는것 없이 바로 다른 작업을 실행합니다. 
+  - 다른 작업을 실행하기 때문에 안에 `Runnable`을 사용하면 됩니다
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<Void> future = CompletableFuture.runAsync(
+				() -> {
+					System.out.println("이 작업은 : " + Thread.currentThread().getName() + "가 실행해");
+				})
+			.thenRun(() -> {
+				System.out.println("ThenRun에서의 작업은 :" + Thread.currentThread().getName() + "가 실행해");
+			});
+
+		future.get();
+	}
+}
+```
+- 어차피 반환값을 안받기 때문에 `runAsync()`로 돌리게 되었다. 
+- 또한, 끝나고 이후 콜백함수이므로, 같은 Thread가 작업을 하는것을 볼 수 있다. 
+
+### thenCombine
+- 각각의 작업을 독립적으로 한뒤, 둘다 완료되었을때, `thenCombine`이 실행이 됩니다.
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<String> firstTask = CompletableFuture.supplyAsync(() -> {
+			System.out.println("1번 작업 : " + Thread.currentThread().getName());
+			return "1번 작업 종료";
+		});
+
+		final CompletableFuture<String> secondTask = CompletableFuture.supplyAsync(() -> {
+			System.out.println("2번 작업 : " + Thread.currentThread().getName());
+			return "2번 작업 종료";
+		});
+
+		final CompletableFuture<String> combineFuture = firstTask.thenCombine(secondTask, (f, s) -> {
+			System.out.println("combine작업 : " + Thread.currentThread().getName());
+			System.out.println("첫번째 인자 : " + f);
+			System.out.println("두번째 인자 : " + s);
+			return f + "\n" + s;
+		});
+
+		final String result = combineFuture.get();
+		System.out.println(result);
+	}
+}
+```
+
+<img width="348" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/7e174a37-0fd0-402d-8280-e639c572ac54">
+
+- `thenCombine`에서 실행한 쓰레드는 2번작업의 Thread인것을 확인할 수 있다. 
+
+### ThenCompose
+- 두 작업을 이어서 실행하도록 한다. 
+- 이전작업의 결과를 받아서 사용이 가능하다
+```java
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<String> firstTask = CompletableFuture.supplyAsync(() -> {
+			System.out.println("1번 작업 : " + Thread.currentThread().getName());
+			return "1번 작업 종료";
+		});
+
+		final CompletableFuture<String> composeFuture = firstTask.thenCompose((result) ->
+			CompletableFuture.supplyAsync(() -> {
+				System.out.println("compose작업 : " + Thread.currentThread().getName());
+				return result + "\n" + "compose 작업도 종료";
+			})
+		);
+
+		final String result = composeFuture.get();
+		System.out.println(result);
+	}
+```
+- 구현시 주의 사항으로는 `thenCompose`안은 `CompletableFuture<>`를 반환해야한다
+
+<img width="376" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/ef5c4d7b-a975-4c24-b609-6e77f242bf70">
+
+- `thenCompose`작업과 이전 작업은 Thread가 다른것을 볼 수 있다. 
+
+### anyOf
+- `invokeAny`와 같이 `anyOf`는 먼저 끝난 하나의 작업에 대해 콜백함수를 적용합니다.
+
+```java
+/* anyOf */
+public class CompletableFutureExample {
+
+  public static void main(String[] args) throws ExecutionException, InterruptedException {
+    final CompletableFuture<String> firstTask = CompletableFuture.supplyAsync(() -> {
+      System.out.println("1번 작업 : " + Thread.currentThread().getName());
+      return "1번 작업";
+    });
+
+    final CompletableFuture<String> secondTask = CompletableFuture.supplyAsync(() -> {
+      try {
+        Thread.sleep(1000L);
+      } catch (InterruptedException e) {
+        throw new RuntimeException(e);
+      }
+      System.out.println("2번 작업 : " + Thread.currentThread().getName());
+      return "2번 작업";
+    });
+
+    final List<CompletableFuture<String>> futures = Arrays.asList(firstTask, secondTask);
+
+    final CompletableFuture<String> future = CompletableFuture.anyOf(firstTask, secondTask)
+            .thenApply((result) -> result + "(콜백 적용)");
+
+    final String result = future.get();
+    System.out.println(result);
+  }
+}
+```
+- 결과를 확인해보면 `secondTask`는 실행도안되고 끝난것을 알 수 있다. 
+  - 또한, 콜백의 결과도 1번작업에만 적용이 된것을 알 수 있다. 
+
+<img width="389" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/d98e268a-2f8d-4614-b654-53fdf8bd0350">
+
+### allOf
+- 한번에 Blocking할때 아주 유용한 메서드입니다. 
+  - 모든 작업이 끝나는것을 기다리고 어떤 동작을 하고싶을때 해당 메서드를 사용합니다. 
+- 사용방법이 위의 `anyOf`와 다르게, 콜백함수의 리턴값으로는 `Void`를 가지게 됩니다. 
+  - 그래서, 함수들의 결과값을 받고싶다면 `join`이라는 함수를 통해서 값을 기다려야합니다. 
+  - 이후 콜백을 적용하면 됩니다. 
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<String> firstTask = CompletableFuture.supplyAsync(() -> {
+			System.out.println("1번 작업 : " + Thread.currentThread().getName());
+			return "1번 작업";
+		});
+
+		final CompletableFuture<String> secondTask = CompletableFuture.supplyAsync(() -> {
+			try {
+				Thread.sleep(1000L);
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+			System.out.println("2번 작업 : " + Thread.currentThread().getName());
+			return "2번 작업";
+		});
+
+		final CompletableFuture<String> future = CompletableFuture.allOf(firstTask, secondTask)
+			.thenApply((x) -> {
+				final String firstResult = firstTask.join();
+				final String secondResult = secondTask.join();
+				return firstResult + secondResult + "(콜백 적용)";
+			});
+
+		final String result = future.get();
+		System.out.println(result);
+	}
+}
+```
+- 각각 끝나는시간이 다르기 때문에, `join()`을 통해서 값을 가져와야한다. 사실상 `thenApply()`안에 있는 인자인 `x`는 사용하지 않고 `null`을 반환한다
+
+<img width="343" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/e050c70a-fe31-44db-93c2-9e9c9b72c242">
+
+## 예외 처리하기 
+
+### exceptionally
+- 이는 발생한 에러를 받아서 예외를 처리하는 예외처리 콜백이다. 
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
+			try {
+				Thread.sleep(1000L);
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+			System.out.println("future를 실행하는 Thread : " + Thread.currentThread().getName());
+			if (1 == 1) {
+				throw new IllegalArgumentException("Exception을 터트렸습니다");
+			}
+			return "Thread 테스트 : " + Thread.currentThread().getName();
+		}).exceptionally(e -> {
+			System.out.println("exceptionally 에서 실행하는 쓰래드 : " + Thread.currentThread().getName());
+			return e.getMessage();
+		});
+
+		future.get();
+	}
+}
+```
+- 실행할 수 있는 방법이 많지 않아서 다음과 같이 구성하였다 
+- 중요한점은 return으로 꼭 제네릭값이 `String`이어야한다는것이다. 그래서 `runAsync()`로는 안된다
+  - 만약, `runAsync()`로 하고 싶다면 `thenApply`를 붙여서 `String`을 반환하게 하면 실행할 수 있다. 
+
+<img width="506" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/92ad73c3-1df9-4750-ace8-3bb787b6145f">
+
+- 쓰레드는 같은 쓰레드가 진행하는것을 알 수 있다. 
+
+### handle, handleAsync
+- 결과 및 에러를 반환시켜서, `exceptionally`보다 많은 행동을 처리할 수 있다.
+```java
+public class CompletableFutureExample {
+
+	public static void main(String[] args) throws ExecutionException, InterruptedException {
+		final CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
+			try {
+				Thread.sleep(1000L);
+			} catch (InterruptedException e) {
+				throw new RuntimeException(e);
+			}
+			System.out.println("future를 실행하는 Thread : " + Thread.currentThread().getName());
+			if (1 == 1) {
+				throw new IllegalArgumentException("Exception을 터트렸습니다");
+			}
+			return "Thread 테스트 : " + Thread.currentThread().getName();
+		}).handle((result, e) -> {
+			System.out.println("exceptionally 에서 실행하는 쓰래드 : " + Thread.currentThread().getName());
+			return result;
+		});
+
+		final String result = future.get();
+		System.out.println(result);
+	}
+}
+```
+- 그냥 이전에 비해 좀더 많은 것을 할 수 있다고 생각하면된다. 또한, 이 상태에서 `result`의 값은 `null`로 나오게 된다. 
+
+# 동시성 문제 해결하기 
+- 이제 멀티쓰레드를 잘 활용하게 된다면 동시성 문제가 발생하게 된다 예를들면 다음과 같은 예제가 존재한다. 
+```java
+public class ConcurrentExample {
+
+	private static int count = 0;
+
+	public static void main(String[] args) {
+
+		for (int i = 0; i < 10; i++) {
+			Thread thread = new Thread(() -> {
+				for (int j = 0; j < 10; j++) {
+					count++;
+				}
+			});
+			thread.start();
+		}
+
+		System.out.println(count);
+	}
+}
+```
+<img width="258" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/a026dc6d-3c76-4d47-a3a6-edb10bbaf521">
+
+- 쓰레드에서는 공용 변수인 `count`의 값을 총 10번 올리고 중지한다. 
+  - 이때, 읽고있는데 이미 `count`의 값이 다른 쓰레드에 의해 올라갈 수 도 있다. 
+  - 이는 동시에 접근해서 발생한 문제로 볼 수 있다. 그래서 동시성 문제라고 한다. 
+- 이를 해결하는 방법은 쓰레드끼리 차례대로 접근하라고 하는 방식이다 이제 그 방식에 대해서 알아보자 
+
+## 직접 Lock 호출
+- `Lock`을 호출해서 `lock()`과 `unlock()`으로 임계구역내의 데이터를 변경하지 못하게 막는 방식이다. 
+```java
+
+public class ConcurrentExample {
+
+	private static int count = 0;
+
+	public static void main(String[] args) throws InterruptedException {
+
+		Lock lock = new ReentrantLock();
+
+		for (int i = 0; i < 10; i++) {
+			Thread thread = new Thread(() -> {
+				try {
+					lock.lock();
+					for (int j = 0; j < 10; j++) {
+						count++;
+					}
+				} catch (Exception e) {
+					e.printStackTrace();
+				} finally {
+
+					lock.unlock();
+				}
+			});
+			thread.start();
+		}
+
+		Thread.sleep(1000L);
+		System.out.println(count);
+
+	}
+}
+```
+- 여기서 `main` 메서드 마지막에 `sleep()`을 걸지 않으면, 계산이 끝나기도전에 출력이 되어서 동시성을 확인하지 못한다
+
+<img width="262" alt="image" src="https://github.com/kwYoohae/be-was/assets/74089271/dcc1b5e8-cb25-450f-8134-454bd6b33780">
+
+- 확인해보면 제대로 100이라는 계산값이 나오는것을 알 수 있다. 
+### Lock의 종류
+- `ReentrantLock` : 기본적인 lock으로 lock이 있어야 임계지역에 들어가서 읽고 쓸 수 있습니다. 
+- `ReentrantReadWriteLock` : 이 락은 lock이 없어도 **읽는것**은 가능하지만, 쓰는것은 불가합니다. 
+- `StampedLock` : 낙관적 읽기 락으로 만약, 쓰기 `lock`이 사용을하면, `lock`이 해제됩니다. 그래서 다시 `lock`을 얻어야 읽을 수 있습니다. 
+
+## synchronized
+- `synchronized`는 `Lock`에 비해서, 공정성 있게 쓰레드에게 `Lock`을 분배한다. 
+  - 그래서 `Lock`을 받지 못하는 쓰레드가 없도록 노력한다 
+  - 즉, **공정성**이 존재한다. 
+
+### Example
+```java
+public class ConcurrentExample {
+
+	private static int count = 0;
+
+	public static void main(String[] args) throws InterruptedException {
+
+		for (int i = 0; i < 10; i++) {
+			Thread thread = new Thread(() -> {
+				for (int j = 0; j < 10; j++) {
+					increaseCount();
+				}
+			});
+			thread.start();
+		}
+
+		Thread.sleep(1000L);
+		System.out.println(count);
+
+	}
+
+	private static synchronized void increaseCount() {
+		count++;
+	}
+}
+```
+- `synchronized`는 메서드 또는 코드 블록 앞에서 사용을 할 수 있다. 
+```java
+    for (int j = 0; j < 10; j++) {
+	    synchronized(this) {
+			count++;
+		}
+    }
+```
+- 그래서 `static` 메서드가 아니면 다음과 같은 방법으로 `this`를 불러서 사용할 수 도 있다. 
+  - 이때 `this`처럼 `synchronized` 안에 들어가는 값은, 락을 걸고자 하는 객체의 참조변수를 넣으면 된다.
+
+## Atomic Type
+- `Atomic` 타입은 Compare And Swap 방식으로 이 문제를 해결한다.
+
+### Example
+```java
+public class ConcurrentExample {
+
+	private static AtomicInteger count = new AtomicInteger(0);
+
+	public static void main(String[] args) throws InterruptedException {
+
+		for (int i = 0; i < 10; i++) {
+			Thread thread = new Thread(() -> {
+				for (int j = 0; j < 10; j++) {
+					count.compareAndSet(count.intValue(), count.intValue() + 1);
+				}
+			});
+			thread.start();
+		}
+
+		Thread.sleep(2000L);
+		System.out.println(count.get());
+
+	}
+}
+```
+- 이번에는 값을 변경하는데 시간이 조금 더 걸려서, 2초를 기다리니까 제대로 값이 나오는것을 볼 수 있었다. 
+- `Atomic` 타입은 `AtomicInteger` 말고도 다양하게 존재한다. 
+
+## Concurrent Collection
+- `Concurrent Collection`은 **Thread-Safe**한 자료구조로, 이전에는 동시성을 위해서 `synchronized Collection`을 사용했었다
+  - `Concurrent Collection`은 `synchronized Collection`과는 달리, 데이터를 여러 부분으로 나누어 락을 걸어서 Thread가 동시 접근 가능하게 하였다
+- 종류는 `ConcurrentHashMap<>` 과 같은것들이 존재한다. 
